@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0C3452" />
+  <title>공항 설계감독 AI 검토 시스템</title>
+  <meta name="apple-mobile-web-app-title" content="공항설계AI" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --navy: #0C3452;
+      --navy-light: #164b73;
+      --bg: #F4F6F9;
+      --card: #FFFFFF;
+      --border: #D9E2EC;
+      --text: #102A43;
+      --muted: #627D98;
+      --danger: #D64545;
+      --warn: #D97706;
+      --info: #1D4ED8;
+      --success: #0F766E;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 60px; }
+
+    /* Header */
+    header {
+      background: var(--navy); color: #fff; padding: 14px 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.3px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .badge-sec {
+      font-size: 0.72rem; background: rgba(255,255,255,0.15); padding: 4px 8px;
+      border-radius: 4px; border: 1px solid rgba(255,255,255,0.3);
+    }
+    .btn-header {
+      background: #fff; color: var(--navy); border: none; padding: 6px 10px;
+      border-radius: 4px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* Container */
+    main { max-width: 960px; margin: 18px auto; padding: 0 14px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 18px; box-shadow: 0 1px 3px rgba(16,42,67,0.05);
+    }
+    .card-title {
+      font-size: 0.95rem; font-weight: 700; color: var(--navy);
+      border-bottom: 2px solid var(--navy); padding-bottom: 6px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .btn-primary:hover { background: var(--navy-light); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+    .btn.active-tool { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    input[type="text"], input[type="password"], textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.88rem; color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* Step 1: Upload & Canvas */
+    .upload-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .file-label {
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 14px; border: 2px dashed var(--navy); border-radius: 8px;
+      background: #F0F4F8; color: var(--navy); font-weight: 700; font-size: 0.88rem; cursor: pointer;
+    }
+    .file-label input { display: none; }
+
+    .canvas-toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; align-items: center;
+    }
+    .canvas-wrap {
+      width: 100%; overflow: auto; background: #1E293B; border-radius: 6px;
+      display: flex; justify-content: center; align-items: center; min-height: 220px; position: relative;
+    }
+    canvas { max-width: 100%; height: auto; touch-action: none; cursor: crosshair; display: block; }
+    .canvas-placeholder { color: #94A3B8; font-size: 0.85rem; padding: 40px 20px; text-align: center; }
+
+    /* Step 2: Discipline Chips */
+    .chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border);
+      background: #F8FAFC; font-size: 0.82rem; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .chip.selected { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .voice-wrap { display: flex; gap: 8px; align-items: flex-start; }
+    .voice-wrap textarea { flex: 1; }
+
+    /* Step 3: Report */
+    .summary-box {
+      background: #F0F4F8; border-left: 4px solid var(--navy); padding: 12px;
+      border-radius: 4px; font-size: 0.86rem; margin-bottom: 14px;
+    }
+    .issue-card {
+      border: 1px solid var(--border); border-radius: 6px; padding: 14px;
+      margin-bottom: 12px; background: #fff;
+    }
+    .issue-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .issue-title-wrap { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; }
+    .sev-badge { font-size: 0.72rem; padding: 2px 7px; border-radius: 4px; color: #fff; font-weight: 700; }
+    .sev-위험 { background: var(--danger); }
+    .sev-주의 { background: var(--warn); }
+    .sev-확인 { background: var(--info); }
+    .issue-body { font-size: 0.84rem; display: flex; flex-direction: column; gap: 6px; }
+    .issue-body label { font-size: 0.76rem; font-weight: 700; color: var(--muted); display: block; margin-top: 4px; }
+
+    .export-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    /* History */
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.84rem;
+    }
+    .history-item:last-child { border-bottom: none; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; justify-content: center; align-items: center; z-index: 200; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #fff; border-radius: 8px; padding: 20px; width: 100%; max-width: 440px; }
+    .modal h3 { margin-bottom: 10px; color: var(--navy); font-size: 1rem; }
+
+    .status-msg { font-size: 0.84rem; color: var(--navy); font-weight: 600; margin-top: 8px; }
+    .hidden { display: none !important; }
+
+    /* Print / A4 RFI Area */
+    #rfi-print-area { display: none; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, main, .modal-backdrop { display: none !important; }
+      #rfi-print-area { display: block !important; color: #000; font-size: 10.5pt; line-height: 1.5; }
+      .rfi-title { text-align: center; font-size: 16pt; font-weight: 700; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 14px; }
+      .rfi-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+      .rfi-table th, .rfi-table td { border: 1px solid #333; padding: 6px 8px; text-align: left; font-size: 9.5pt; }
+      .rfi-table th { background: #EEF2F6; width: 16%; font-weight: 700; }
+      .rfi-sec { font-weight: 700; font-size: 11pt; margin: 14px 0 6px; border-left: 4px solid #0C3452; padding-left: 8px; }
+      .rfi-img-box { text-align: center; border: 1px solid #999; padding: 8px; margin-bottom: 10px; }
+      .rfi-img-box img { max-width: 100%; max-height: 280px; object-fit: contain; }
+      .rfi-issue { border: 1px solid #666; padding: 8px 10px; margin-bottom: 8px; page-break-inside: avoid; }
+      .rfi-sign { margin-top: 24px; display: flex; justify-content: space-between; font-size: 10pt; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>공항 설계감독 AI 검토 시스템</h1>
+  <div class="header-actions">
+    <span class="badge-sec">로컬 마스킹 ON</span>
+    <button class="btn-header" onclick="openModal()">API 설정</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 도면 입력 및 보안 마스킹 -->
+  <section class="card">
+    <div class="card-title">
+      <span>1. 도면 촬영 및 로컬 보안 마스킹</span>
+      <span style="font-size:0.75rem; color:var(--muted); font-weight:400;">기기 내부 픽셀 덮어쓰기 · EXIF 자동 삭제</span>
+    </div>
+
+    <div class="upload-row">
+      <label class="file-label">
+        도면 촬영 (카메라)
+        <input type="file" accept="image/*" capture="environment" onchange="loadImage(event)" />
+      </label>
+      <label class="file-label">
+        도면 불러오기 (앨범/캡처)
+        <input type="file" accept="image/*" onchange="loadImage(event)" />
+      </label>
+    </div>
+
+    <div class="canvas-toolbar">
+      <button id="tool-box" class="btn btn-sm active-tool" onclick="setTool('box')">사각형 마스킹</button>
+      <button id="tool-brush" class="btn btn-sm" onclick="setTool('brush')">브러시 마스킹</button>
+      <button class="btn btn-sm" onclick="undoMask()">실행 취소</button>
+      <button class="btn btn-sm" onclick="resetMask()">초기화</button>
+      <span style="font-size:0.76rem; color:var(--muted); margin-left:auto;">표제란·사업명·좌표를 검게 가려주세요</span>
+    </div>
+
+    <div class="canvas-wrap">
+      <div id="canvas-placeholder" class="canvas-placeholder">도면을 촬영하거나 불러오면 여기에 표시됩니다.</div>
+      <canvas id="mask-canvas" class="hidden"></canvas>
+    </div>
+  </section>
+
+  <!-- 2. 공종 및 검토 조건 -->
+  <section class="card">
+    <div class="card-title">2. 공종 선택 및 감독관 지시사항</div>
+
+    <div class="chip-group" id="discipline-chips">
+      <div class="chip selected" data-key="pavement">활주로·유도로 포장</div>
+      <div class="chip" data-key="drainage">배수·암거</div>
+      <div class="chip" data-key="softground">연약지반·토공</div>
+      <div class="chip" data-key="lighting">항공등화·관로</div>
+      <div class="chip" data-key="structures">교량·암거 구조물</div>
+      <div class="chip" data-key="tunnel">지하차도·터널</div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label style="font-size:0.78rem; font-weight:700; color:var(--muted);">도면/위치 관리코드 (보안용)</label>
+        <input type="text" id="drawing-code" placeholder="예: RWY-PAV-014" value="RWY-001" />
+      </div>
+      <div>
+        <label style="font-size:0.78rem; font-weight:700; color:var(--muted);">적용 기준 메모</label>
+        <input type="text" id="standard-note" value="국토부 공항설계기준, KCS, FAA AC, ICAO Annex 14" />
+      </div>
+    </div>
+
+    <label style="font-size:0.78rem; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">감독관 추가 검토 지시 (음성/텍스트)</label>
+    <div class="voice-wrap">
+      <textarea id="voice-note" placeholder="예: 이 구간 연약지반 잔류침하와 배수 구배 간섭 위주로 집중 검토해 줘."></textarea>
+      <button class="btn" id="btn-voice" onclick="startVoiceInput()" style="height:70px; min-width:86px;">음성 입력</button>
+    </div>
+
+    <div style="margin-top:14px; display:flex; align-items:center; gap:12px;">
+      <button class="btn btn-primary" style="flex:1; padding:12px;" onclick="runAnalysis()">마스킹 사본으로 AI 설계검토 실행</button>
+    </div>
+    <div id="status-msg" class="status-msg hidden"></div>
+  </section>
+
+  <!-- 3. AI 분석 결과 및 내보내기 -->
+  <section id="report-section" class="card hidden">
+    <div class="card-title">
+      <span>3. AI 설계감독 검토 리포트 (편집 가능)</span>
+      <span id="report-meta" style="font-size:0.76rem; color:var(--muted); font-weight:400;"></span>
+    </div>
+
+    <div id="spec-summary" class="summary-box"></div>
+    <div id="issues-container"></div>
+
+    <div class="export-bar">
+      <button class="btn btn-success btn-sm" onclick="exportCurrentCSV()">엑셀(CSV) 검토의견표</button>
+      <button class="btn btn-primary btn-sm" onclick="printRFI()">A4 RFI 공문(PDF/인쇄)</button>
+      <button class="btn btn-sm" onclick="copyRFIText()">RFI 텍스트 복사</button>
+      <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-left:auto; cursor:pointer;">
+        <input type="checkbox" id="chk-include-img" checked /> RFI에 마스킹 도면 포함
+      </label>
+    </div>
+  </section>
+
+  <!-- 4. 로컬 검토 이력 -->
+  <section class="card">
+    <div class="card-title">
+      <span>4. 최근 검토 이력 (기기 내부 저장)</span>
+      <div style="display:flex; gap:6px;">
+        <button class="btn btn-success btn-sm" onclick="exportAllHistoryCSV()">전체 이력 CSV 통합 추출</button>
+        <button class="btn btn-sm" onclick="clearHistory()">이력 삭제</button>
+      </div>
+    </div>
+    <div id="history-list" style="color:var(--muted); font-size:0.84rem;">저장된 검토 이력이 없습니다.</div>
+  </section>
+</main>
+
+<!-- API Key Modal -->
+<div id="api-modal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Gemini API 키 설정</h3>
+    <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+      API 키는 외부 서버로 전송되지 않고 현재 기기 브라우저(localStorage)에만 저장됩니다.
+    </p>
+    <input type="password" id="api-key-input" placeholder="AIzaSy..." style="margin-bottom:12px;" />
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-sm" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary btn-sm" onclick="saveApiKey()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- A4 RFI 인쇄 전용 영역 -->
+<div id="rfi-print-area"></div>
+
+<script>
+  // ==========================================
+  // 1. 공항 6대 공종 프롬프트 정의
+  // ==========================================
+  const DISCIPLINE_LABELS = {
+    pavement: "활주로·유도로 포장",
+    drainage: "배수·암거",
+    softground: "연약지반·토공",
+    lighting: "항공등화·관로",
+    structures: "교량·암거 구조물",
+    tunnel: "지하차도·터널"
+  };
+
+  const DISCIPLINE_PROMPTS = {
+    pavement: `[특화 공종: 공항 포장] 참고: FAA AC 150/5320-6G, KCS 공항포장
+1. 표층·기층·보조기층·동상방지층 두께 및 재료 규격(PG등급, 휨강도 등) 적정성
+2. 강성-연성 포장 접속부 및 갓길 접속부의 전이슬래브·부등침하·반사균열 대책
+3. 콘크리트 포장 줄눈 간격(종횡비), 다웰바·타이바 규격 및 정렬 시공성
+4. 노상 지지력(CBR, k값), 페이버 작업 폭과 줄눈 일치 여부, 단계 시공 시 조인트 품질`,
+
+    drainage: `[특화 공종: 공항 배수] 참고: FAA AC 150/5320-5D, KCS 배수공사
+1. 표면수 배제 종·횡단 구배 적정성(수막현상 방지), 암거·측구 최소/최대 유속 확보
+2. 활주로/유도로/착륙대 내 맨홀·집수정·그레이팅의 항공기 윤하중 지지 등급 명시 여부
+3. 투수성 기층(OGDL)과 유공관 연결 상세, 토립자 막힘 방지 부직포 및 필터층 설계
+4. 암거 되메우기 다짐 불량에 따른 상부 포장 단차 대책, 타 지중 매설물 간섭 여부`,
+
+    softground: `[특화 공종: 연약지반·토공] 참고: KDS/KCS 지반기준, 공항 잔류침하 기준
+1. 공용 중 허용 잔류침하량 및 부등침하(활주로 경사 변화율) 만족 여부, 목표 압밀도
+2. PBD, SCP, DCM 등 개량 공법의 타설 심도(지지층 근입), 간격, Sand Mat 두께 적정성
+3. 개량-비개량 구간 및 말뚝기초 구조물 접속부 부등침하 완화 대책(어프로치 슬래브 등)
+4. 초연약지반 장비 주행성(Trafficability), 단계 성토 속도·방치기간, 계측기 배치`,
+
+    lighting: `[특화 공종: 항공등화·관로] 참고: FAA AC 150/5340-30J, ICAO Annex 14
+1. 매립등 베이스(Base Can) 시공 방식(선시공 vs 후코어링), 블록아웃 치수, 무수축 에폭시 규격
+2. 매립등 베이스 및 관로 인입부와 콘크리트 포장 줄눈(Joint) 간섭 및 방사형 균열 리스크
+3. 포장 하부 관로 매설 심도, 보호 콘크리트 두께, 진동롤러 다짐 시 관로 파손 우려
+4. 베이스 내부 결로·우수 배수 및 방수 실링, 유지보수용 핸드홀 접근성`,
+
+    structures: `[특화 공종: 교량·암거 구조물] 참고: KDS/KCS 교량·콘크리트구조, FAA AC 150/5320-6G
+1. 항공기 윤하중/중차량 하중 반영, 해안 염해 피복두께, 접합부 철근 과밀로 인한 타설 불량 우려
+2. 교대·암거 배면 되메우기 재료·다짐도, 접속슬래브 상세 및 상부 포장 단차 방지 대책
+3. 교면/암거 방수층, 신축이음 유간·지수판, 교량받침 점검·교체용 잭업 공간 확보
+4. 동바리 지지 지반 침하, 매스콘크리트 수화열 균열 제어, 대형 크레인 작업 공간`,
+
+    tunnel: `[특화 공종: 지하차도·터널] 참고: KDS/KCS 터널·가시설 기준, 지하안전관리 기준
+1. 지하수위(조위 변동) 상승에 따른 부력 방지 대책, 시공·신축이음 지수판, 배수펌프 용량
+2. 흙막이 벽체 근입 깊이·차수 공법, 버팀대/앵커와 본 구조물 간섭, 터널 지보패턴 적정성
+3. 활주로/유도로 하부 통과 시 상부 포장 허용 침하량, 굴착·발파 진동 영향 및 계측 기준
+4. U-Type 옹벽-박스 접속부 방수 연속성, 환기·제연·피난연결통로, 버력 반출 동선`
+  };
+
+  // ==========================================
+  // 2. Canvas 보안 마스킹 에디터
+  // ==========================================
+  const canvas = document.getElementById("mask-canvas");
+  const ctx = canvas.getContext("2d");
+  let originalImg = null;
+  let currentTool = "box";
+  let isDrawing = false;
+  let startX = 0, startY = 0;
+  let historyStack = [];
+  let currentMaskedDataUrl = null;
+  let currentReport = null;
+
+  function loadImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        originalImg = img;
+        const maxDim = 1600;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+        historyStack = [ctx.getImageData(0, 0, w, h)];
+        document.getElementById("canvas-placeholder").classList.add("hidden");
+        canvas.classList.remove("hidden");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setTool(tool) {
+    currentTool = tool;
+    document.getElementById("tool-box").classList.toggle("active-tool", tool === "box");
+    document.getElementById("tool-brush").classList.toggle("active-tool", tool === "brush");
+  }
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function startDraw(e) {
+    if (!originalImg) return;
+    e.preventDefault();
+    isDrawing = true;
+    const pos = getPos(e);
+    startX = pos.x;
+    startY = pos.y;
+    if (currentTool === "brush") {
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, Math.max(14, canvas.width * 0.018), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function moveDraw(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    if (currentTool === "box") {
+      ctx.putImageData(historyStack[historyStack.length - 1], 0, 0);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+      ctx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+    } else if (currentTool === "brush") {
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = Math.max(28, canvas.width * 0.036);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+      startX = pos.x;
+      startY = pos.y;
+    }
+  }
+
+  function endDraw(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+    isDrawing = false;
+    if (currentTool === "box") {
+      const pos = e.changedTouches ? getPos({ touches: e.changedTouches }) : getPos(e);
+      ctx.putImageData(historyStack[historyStack.length - 1], 0, 0);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(startX, startY, pos.x - startX, pos.y - startY);
+    }
+    historyStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    if (historyStack.length > 20) historyStack.shift();
+  }
+
+  canvas.addEventListener("mousedown", startDraw);
+  canvas.addEventListener("mousemove", moveDraw);
+  canvas.addEventListener("mouseup", endDraw);
+  canvas.addEventListener("touchstart", startDraw, { passive: false });
+  canvas.addEventListener("touchmove", moveDraw, { passive: false });
+  canvas.addEventListener("touchend", endDraw, { passive: false });
+
+  function undoMask() {
+    if (historyStack.length > 1) {
+      historyStack.pop();
+      ctx.putImageData(historyStack[historyStack.length - 1], 0, 0);
+    }
+  }
+
+  function resetMask() {
+    if (!originalImg) return;
+    ctx.drawImage(originalImg, 0, 0, canvas.width, canvas.height);
+    historyStack = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
+  }
+
+  // ==========================================
+  // 3. 공종 선택 & 음성 입력
+  // ==========================================
+  let selectedDiscipline = "pavement";
+  document.querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      selectedDiscipline = chip.dataset.key;
+    });
+  });
+
+  function startVoiceInput() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("이 브라우저는 음성 인식을 지원하지 않습니다. (크롬/사파리 권장)");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "ko-KR";
+    const btn = document.getElementById("btn-voice");
+    btn.textContent = "듣는 중...";
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      const area = document.getElementById("voice-note");
+      area.value = (area.value ? area.value + " " : "") + transcript;
+    };
+    recognition.onend = () => { btn.textContent = "음성 입력"; };
+    recognition.start();
+  }
+
+  // ==========================================
+  // 4. Gemini API 분석 실행 (JSON 구조화)
+  // ==========================================
+  async function runAnalysis() {
+    const apiKey = localStorage.getItem("airport_ai_api_key");
+    if (!apiKey) { openModal(); return; }
+    if (!originalImg) { alert("먼저 도면 이미지를 촬영하거나 불러와 주세요."); return; }
+
+    if (!confirm("도면 내 프로젝트명·좌표 등 민감 정보가 모두 마스킹되었습니까?\n확인을 누르면 마스킹된 사본만 AI로 전송됩니다.")) {
+      return;
+    }
+
+    const statusEl = document.getElementById("status-msg");
+    statusEl.textContent = "마스킹 사본 생성 및 AI 설계감독 분석 중...";
+    statusEl.classList.remove("hidden");
+
+    // Canvas 재인코딩 (EXIF 자동 제거 및 픽셀 Burn-in)
+    currentMaskedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    const base64Data = currentMaskedDataUrl.split(",")[1];
+    const drawingCode = document.getElementById("drawing-code").value.trim() || "UNSPECIFIED";
+    const standardNote = document.getElementById("standard-note").value.trim();
+    const voiceNote = document.getElementById("voice-note").value.trim();
+    const today = new Date().toISOString().slice(0, 10);
+
+    const promptText = `
+당신은 20년 이상 경력의 공항 토목·설계감독 총괄 기술사입니다.
+제공된 마스킹 도면 이미지를 분석하여 시방서 적합성과 현장 시공성(Constructability) 리스크를 진단하십시오.
+보안 마스킹(검은색 가림) 영역이나 해상도 한계로 보이지 않는 정보는 절대 추측하지 말고 "[판독 불가/마스킹 영역]"으로 표기하십시오.
+
+${DISCIPLINE_PROMPTS[selectedDiscipline]}
+
+[감독관 추가 지시사항]
+${voiceNote || "전반적인 시방서 기준 적합성과 시공성 리스크 위주로 검토하십시오."}
+
+반드시 아래 JSON 스키마로만 응답하십시오:
+{
+  "meta": {
+    "reviewDate": "${today}",
+    "discipline": "${DISCIPLINE_LABELS[selectedDiscipline]}",
+    "drawingCode": "${drawingCode}",
+    "appliedStandards": ["${standardNote}"]
+  },
+  "specSummary": "도면에서 판독된 핵심 제원, 치수, 재료 규격, 주기 요약",
+  "issues": [
+    {
+      "id": 1,
+      "category": "시방서·기준 또는 시공성 리스크",
+      "severity": "위험 또는 주의 또는 확인",
+      "title": "핵심 검토 항목 1줄 요약",
+      "finding": "도면상 현황 및 기준 부적합 내용",
+      "reference": "관련 기준 조항 (예: FAA AC 150/5320-6G)",
+      "constructabilityRisk": "향후 현장 시공 시 예상되는 난점 및 리스크",
+      "actionRequired": "설계사에 요구하는 구체적 보완 조치사항(RFI)"
+    }
+  ],
+  "rfiSummaryText": "설계사 공문/메일용 전체 요약 보완요청 문구 (2~3줄)"
+}`;
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: "image/jpeg", data: base64Data } }
+            ]
+          }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "API 호출 오류");
+
+      const rawText = data.candidates[0].content.parts[0].text;
+      currentReport = JSON.parse(rawText);
+      renderReport(currentReport);
+      saveToHistory(currentReport);
+      statusEl.textContent = "분석 완료. 아래 리포트에서 항목을 확인·편집한 뒤 내보내기 할 수 있습니다.";
+    } catch (err) {
+      statusEl.textContent = "오류 발생: " + err.message;
+    }
+  }
+
+  // ==========================================
+  // 5. 리포트 렌더링 및 편집 반영
+  // ==========================================
+  function renderReport(report) {
+    document.getElementById("report-section").classList.remove("hidden");
+    document.getElementById("report-meta").textContent =
+      `${report.meta.reviewDate} | ${report.meta.discipline} | ${report.meta.drawingCode}`;
+    document.getElementById("spec-summary").innerHTML =
+      `<strong>[판독된 도면 제원 요약]</strong><br>${escapeHtml(report.specSummary)}`;
+
+    const container = document.getElementById("issues-container");
+    container.innerHTML = "";
+    report.issues.forEach((issue, idx) => {
+      const card = document.createElement("div");
+      card.className = "issue-card";
+      card.innerHTML = `
+        <div class="issue-header">
+          <div class="issue-title-wrap">
+            <input type="checkbox" class="issue-chk" data-idx="${idx}" checked />
+            <span class="sev-badge sev-${issue.severity}">${issue.severity}</span>
+            <span>${escapeHtml(issue.title)}</span>
+          </div>
+          <span style="font-size:0.75rem; color:var(--muted);">${escapeHtml(issue.category)}</span>
+        </div>
+        <div class="issue-body">
+          <div><strong>관련 기준:</strong> ${escapeHtml(issue.reference)}</div>
+          <div><strong>현황/부적합:</strong> ${escapeHtml(issue.finding)}</div>
+          <div><strong>시공성 리스크:</strong> ${escapeHtml(issue.constructabilityRisk)}</div>
+          <label>조치요청사항 (RFI - 직접 수정 가능)</label>
+          <textarea class="issue-action-edit" data-idx="${idx}">${escapeHtml(issue.actionRequired)}</textarea>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+    document.getElementById("report-section").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function getEditedCurrentReport() {
+    if (!currentReport) return null;
+    const checkedIndices = Array.from(document.querySelectorAll(".issue-chk"))
+      .filter((chk) => chk.checked)
+      .map((chk) => Number(chk.dataset.idx));
+    const editedActions = {};
+    document.querySelectorAll(".issue-action-edit").forEach((el) => {
+      editedActions[Number(el.dataset.idx)] = el.value.trim();
+    });
+
+    return {
+      ...currentReport,
+      issues: currentReport.issues
+        .filter((_, idx) => checkedIndices.includes(idx))
+        .map((issue, i) => ({ ...issue, actionRequired: editedActions[checkedIndices[i]] ?? issue.actionRequired }))
+    };
+  }
+
+  // ==========================================
+  // 6. 엑셀(CSV) & A4 RFI 공문 내보내기
+  // ==========================================
+  function downloadCSV(reportList, filenamePrefix) {
+    const headers = [
+      "연번", "검토일자", "공종", "도면/위치코드", "검토구분", "중요도",
+      "검토항목", "관련기준", "검토의견(시방/시공성)", "조치요청사항(RFI)",
+      "설계사회신", "감독관확인"
+    ];
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [headers.map(esc).join(",")];
+    let seq = 1;
+
+    reportList.forEach((rep) => {
+      rep.issues.forEach((iss) => {
+        const opinion = `[현황] ${iss.finding}\n[시공성] ${iss.constructabilityRisk}`;
+        rows.push([
+          seq++, rep.meta.reviewDate, rep.meta.discipline, rep.meta.drawingCode,
+          iss.category, iss.severity, iss.title, iss.reference, opinion, iss.actionRequired, "", ""
+        ].map(esc).join(","));
+      });
+    });
+
+    const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filenamePrefix}_${new Date().toISOString().slice(0,10).replace(/-/g,"")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCurrentCSV() {
+    const rep = getEditedCurrentReport();
+    if (!rep || rep.issues.length === 0) { alert("내보낼 항목을 1개 이상 선택해 주세요."); return; }
+    downloadCSV([rep], `설계검토의견표_${rep.meta.drawingCode}`);
+  }
+
+  function printRFI() {
+    const rep = getEditedCurrentReport();
+    if (!rep || rep.issues.length === 0) { alert("출력할 항목을 1개 이상 선택해 주세요."); return; }
+    const includeImg = document.getElementById("chk-include-img").checked;
+    const docNo = `RFI-${rep.meta.reviewDate.replace(/-/g,"")}-${rep.meta.drawingCode}`;
+
+    const issuesHtml = rep.issues.map((iss, i) => `
+      <div class="rfi-issue">
+        <div><strong>${i+1}. [${escapeHtml(iss.severity)}] ${escapeHtml(iss.title)}</strong> (${escapeHtml(iss.category)})</div>
+        <div>- 근거기준: ${escapeHtml(iss.reference)}</div>
+        <div>- 검토내용: ${escapeHtml(iss.finding)} / ${escapeHtml(iss.constructabilityRisk)}</div>
+        <div><strong>- 요청사항: ${escapeHtml(iss.actionRequired)}</strong></div>
+      </div>
+    `).join("");
+
+    document.getElementById("rfi-print-area").innerHTML = `
+      <div class="rfi-title">설계도서 기술질의 및 보완요청서 (RFI)</div>
+      <table class="rfi-table">
+        <tr><th>문서번호</th><td>${escapeHtml(docNo)}</td><th>검토일자</th><td>${escapeHtml(rep.meta.reviewDate)}</td></tr>
+        <tr><th>공종</th><td>${escapeHtml(rep.meta.discipline)}</td><th>대상도면</th><td>${escapeHtml(rep.meta.drawingCode)}</td></tr>
+        <tr><th>적용기준</th><td colspan="3">${escapeHtml(rep.meta.appliedStandards.join(", "))}</td></tr>
+      </table>
+      ${includeImg && currentMaskedDataUrl ? `
+        <div class="rfi-sec">1. 검토 대상 도면 (보안 마스킹 처리본)</div>
+        <div class="rfi-img-box"><img src="${currentMaskedDataUrl}" alt="마스킹 도면" /></div>
+      ` : ""}
+      <div class="rfi-sec">${includeImg && currentMaskedDataUrl ? "2" : "1"}. 도면 제원 요약</div>
+      <div style="margin-bottom:10px;">${escapeHtml(rep.specSummary)}</div>
+      <div class="rfi-sec">${includeImg && currentMaskedDataUrl ? "3" : "2"}. 검토의견 및 보완요청 사항</div>
+      ${issuesHtml}
+      <div class="rfi-sec">${includeImg && currentMaskedDataUrl ? "4" : "3"}. 설계사 검토 회신 (설계사 작성란)</div>
+      <div style="border:1px solid #666; height:70px; padding:6px;">[ ] 반영 &nbsp;&nbsp; [ ] 일부반영 &nbsp;&nbsp; [ ] 미반영(사유 기재)</div>
+      <div class="rfi-sign">
+        <div>작성(설계감독관): ______________________ (인)</div>
+        <div>확인(설계사 책임자): ______________________ (인)</div>
+      </div>
+    `;
+    window.print();
+  }
+
+  function copyRFIText() {
+    const rep = getEditedCurrentReport();
+    if (!rep) return;
+    let txt = `[설계검토 RFI 요청] ${rep.meta.discipline} / 도면코드: ${rep.meta.drawingCode} (${rep.meta.reviewDate})\n\n`;
+    txt += `■ 요약: ${rep.rfiSummaryText}\n\n■ 세부 보완요청 사항:\n`;
+    rep.issues.forEach((iss, i) => {
+      txt += `${i+1}. [${iss.severity}] ${iss.title}\n - 기준: ${iss.reference}\n - 요청: ${iss.actionRequired}\n\n`;
+    });
+    navigator.clipboard.writeText(txt).then(() => alert("RFI 텍스트가 클립보드에 복사되었습니다."));
+  }
+
+  // ==========================================
+  // 7. 로컬 이력 관리 및 유틸리티
+  // ==========================================
+  function saveToHistory(report) {
+    const list = JSON.parse(localStorage.getItem("airport_ai_history") || "[]");
+    list.unshift(report);
+    if (list.length > 30) list.pop();
+    localStorage.setItem("airport_ai_history", JSON.stringify(list));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = JSON.parse(localStorage.getItem("airport_ai_history") || "[]");
+    const el = document.getElementById("history-list");
+    if (list.length === 0) { el.textContent = "저장된 검토 이력이 없습니다."; return; }
+    el.innerHTML = list.map((rep, idx) => `
+      <div class="history-item">
+        <div>
+          <strong>[${escapeHtml(rep.meta.discipline)}] ${escapeHtml(rep.meta.drawingCode)}</strong>
+          <span style="color:var(--muted); margin-left:6px;">${rep.meta.reviewDate} · 이슈 ${rep.issues.length}건</span>
+        </div>
+        <button class="btn btn-sm" onclick="loadHistoryItem(${idx})">불러오기</button>
+      </div>
+    `).join("");
+  }
+
+  function loadHistoryItem(idx) {
+    const list = JSON.parse(localStorage.getItem("airport_ai_history") || "[]");
+    currentReport = list[idx];
+    currentMaskedDataUrl = null; // 보안상 이력에는 이미지 미저장
+    renderReport(currentReport);
+  }
+
+  function exportAllHistoryCSV() {
+    const list = JSON.parse(localStorage.getItem("airport_ai_history") || "[]");
+    if (list.length === 0) { alert("저장된 이력이 없습니다."); return; }
+    downloadCSV(list, "공항설계검토의견표_통합");
+  }
+
+  function clearHistory() {
+    if (confirm("기기에 저장된 모든 검토 이력을 삭제하시겠습니까?")) {
+      localStorage.removeItem("airport_ai_history");
+      renderHistory();
+    }
+  }
+
+  function openModal() {
+    document.getElementById("api-key-input").value = localStorage.getItem("airport_ai_api_key") || "";
+    document.getElementById("api-modal").classList.add("open");
+  }
+  function closeModal() { document.getElementById("api-modal").classList.remove("open"); }
+  function saveApiKey() {
+    const val = document.getElementById("api-key-input").value.trim();
+    if (val) localStorage.setItem("airport_ai_api_key", val);
+    closeModal();
+  }
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  renderHistory();
+
+  // PWA 서비스 워커 등록
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("ServiceWorker 등록 실패:", err);
+      });
+    });
+  }
+</script>
+</body>
+</html>

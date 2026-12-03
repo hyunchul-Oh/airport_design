@@ -1,0 +1,19 @@
+{
+  "name": "공항 설계감독 AI 검토 시스템",
+  "short_name": "공항설계AI",
+  "description": "로컬 보안 마스킹 기반 공항 설계도면 시방서 및 시공성 검토 도구",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0C3452",
+  "theme_color": "#0C3452",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
