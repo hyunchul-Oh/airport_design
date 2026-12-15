@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0C3452" />
-  <title>공항 설계감독 AI 검토 시스템 v3.3</title>
+  <title>공항 설계감독 AI 검토 시스템 v3.4</title>
   <meta name="apple-mobile-web-app-title" content="공항설계AI" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
@@ -223,7 +223,7 @@
 <body>
 
 <header>
-  <h1>공항 설계감독 AI 검토 시스템 v3.3</h1>
+  <h1>공항 설계감독 AI 검토 시스템 v3.4</h1>
   <div class="header-actions">
     <span class="badge-sec" id="header-model-badge">gemini-4-hydrogen</span>
     <button class="btn-header" onclick="openModal()">API/모델 설정</button>
@@ -235,7 +235,7 @@
   <section class="card">
     <div class="card-title">
       <span>1. 도면 촬영·업로드 및 로컬 보안 마스킹</span>
-      <span style="font-size:0.75rem; color:var(--muted); font-weight:400;">PDF 전 페이지 자동 탐색 · 페이지별 마스킹 유지</span>
+      <span style="font-size:0.75rem; color:var(--muted); font-weight:400;">PDF 전 페이지 자동 탐색 · 이미지 전환 시 자동 초기화</span>
     </div>
 
     <div class="upload-row">
@@ -305,7 +305,7 @@
         <button class="btn btn-sm btn-primary" onclick="applyTextMasking()">단어 가리기</button>
       </div>
 
-      <textarea id="doc-text-area" style="min-height:100px; font-size:0.8rem;" placeholder="PDF 도면·보고서를 열면 전체 페이지 텍스트가 자동 추출됩니다."></textarea>
+      <textarea id="doc-text-area" style="min-height:100px; font-size:0.8rem;" placeholder="PDF 도면·보고서를 열면 전체 페이지 텍스트가 자동 추출됩니다. 이미지를 불러오면 이전 텍스트는 자동으로 비워집니다."></textarea>
       <div id="doc-char-info" class="doc-meta-info">추출된 텍스트: 0자 (최대 30,000자까지 교차 분석 반영)</div>
     </div>
   </section>
@@ -341,7 +341,7 @@
     </div>
 
     <div class="action-row">
-      <button id="btn-run" class="btn btn-primary" style="flex:1; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">전 페이지 도면 탐색 및 심층 AI 설계검토 실행</button>
+      <button id="btn-run" class="btn btn-primary" style="flex:1; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">도면 탐색 및 심층 AI 설계검토 실행</button>
       <button id="btn-abort" class="btn btn-danger hidden" style="padding:13px 18px; font-size:0.9rem;" onclick="abortAnalysis()">요청 취소</button>
     </div>
 
@@ -354,7 +354,7 @@
   <!-- 4. AI 심층 분석 리포트 -->
   <section id="report-section" class="card hidden">
     <div class="card-title">
-      <span>4. AI 설계감독 심층 검토 리포트 (전 페이지 자동 도면 캡처 포함)</span>
+      <span>4. AI 설계감독 심층 검토 리포트 (자동 도면 캡처 포함)</span>
       <span id="report-meta" style="font-size:0.76rem; color:var(--muted); font-weight:400;"></span>
     </div>
 
@@ -480,8 +480,8 @@
   let baseImageData = null;
   let pdfDoc = null;
   let currentPdfPage = 1;
-  let pageMaskedCanvases = {};   // pageNum -> 사용자가 마스킹한 오프스크린 Canvas
-  let analyzedPageCanvases = {}; // pageNum -> 분석에 실제 사용된 오프스크린 Canvas (크롭용)
+  let pageMaskedCanvases = {};
+  let analyzedPageCanvases = {};
   let currentTool = "box";
   let isDrawing = false;
   let startX = 0, startY = 0;
@@ -525,8 +525,13 @@
     if (!file) return;
     const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
+    // 새 파일 로드 시 이전 상태 및 리포트 초기화
     pageMaskedCanvases = {};
     analyzedPageCanvases = {};
+    currentReport = null;
+    currentIssueCrops = {};
+    document.getElementById("report-section").classList.add("hidden");
+    document.getElementById("status-bar").classList.add("hidden");
 
     if (isPdf) {
       if (typeof pdfjsLib === "undefined") {
@@ -553,8 +558,11 @@
         alert("PDF 읽기 오류: " + err.message);
       }
     } else {
+      // 이미지 불러오기/카메라 촬영 시 이전 PDF 텍스트 및 체크박스 자동 초기화
       pdfDoc = null;
       document.getElementById("pdf-controls").classList.add("hidden");
+      clearDocText("이미지 단독 모드 (이전 PDF 텍스트 자동 초기화됨)");
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
@@ -596,7 +604,7 @@
     if (!pdfDoc) return;
     const next = currentPdfPage + delta;
     if (next < 1 || next > pdfDoc.numPages) return;
-    saveCurrentPageMask(); // 이동 전 현재 페이지 마스킹 저장
+    saveCurrentPageMask();
     currentPdfPage = next;
     await displayPdfPage(currentPdfPage);
   }
@@ -620,6 +628,8 @@
       document.getElementById("chk-include-doc-text").checked = true;
       statusEl.textContent = `추출 완료 (${maxPages}p 텍스트 인식됨)`;
     } else {
+      docTextArea.value = "";
+      document.getElementById("chk-include-doc-text").checked = false;
       statusEl.textContent = "스캔(이미지) PDF - 전 페이지 이미지로 직접 분석";
     }
     updateDocCharInfo();
@@ -664,10 +674,10 @@
     if (!silent) alert(`총 ${count}건의 민감 단어를 [보안마스킹]으로 치환했습니다.`);
   }
 
-  function clearDocText() {
+  function clearDocText(customStatus = "초기화됨") {
     docTextArea.value = "";
     document.getElementById("chk-include-doc-text").checked = false;
-    document.getElementById("doc-extract-status").textContent = "초기화됨";
+    document.getElementById("doc-extract-status").textContent = customStatus;
     updateDocCharInfo();
   }
 
@@ -773,7 +783,6 @@
     }
   }
 
-  // 페이지 범위 문자열 파싱 (예: "1-5, 7, 9-10" -> [1,2,3,4,5,7,9,10], 최대 15p)
   function parsePageRange(rangeStr, totalPages) {
     const pages = new Set();
     const cleaned = String(rangeStr || "").trim();
@@ -798,7 +807,7 @@
     });
     const sorted = Array.from(pages).sort((a, b) => a - b);
     if (sorted.length === 0) return [1];
-    return sorted.slice(0, 15); // API 페이로드 안전 한도 15페이지
+    return sorted.slice(0, 15);
   }
 
   // ==========================================
@@ -932,7 +941,7 @@
       const model = fallbackChain[i];
       for (let attempt = 1; attempt <= 2; attempt++) {
         statusEl.textContent = attempt === 1
-          ? `${model} 모델로 전 페이지 도면 탐색 및 심층 분석 중...`
+          ? `${model} 모델로 도면 탐색 및 심층 분석 중...`
           : `${model} 서버 혼잡으로 2차 자동 재시도 중...`;
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
@@ -979,7 +988,7 @@
       applyTextMasking(true);
     }
 
-    if (!confirm("민감 정보 마스킹이 완료되었습니까?\n확인을 누르면 지정된 범위의 전 페이지 도면을 탐색해 심층 분석을 시작합니다.")) return;
+    if (!confirm("민감 정보 마스킹이 완료되었습니까?\n확인을 누르면 심층 AI 설계검토를 시작합니다.")) return;
 
     const btnRun = document.getElementById("btn-run");
     const btnAbort = document.getElementById("btn-abort");
@@ -993,7 +1002,6 @@
     startTimer();
 
     try {
-      // 1) 다중 페이지 이미지 준비
       analyzedPageCanvases = {};
       const imageParts = [];
 
@@ -1085,9 +1093,9 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
       "category": "문서-도면 불일치 또는 시방서·기준 또는 시공성/원가 리스크",
       "severity": "위험 또는 주의 또는 확인",
       "title": "핵심 검토 항목 제목",
-      "pageNumber": 2,
+      "pageNumber": 1,
       "box_2d": [150, 50, 650, 950],
-      "figureCaption": "캡처된 도면 부위가 무엇을 보여주는지 신입사원용 설명 (예: 비교 1안·2안 평면도 및 횡단면도)",
+      "figureCaption": "캡처된 도면 부위가 무엇을 보여주는지 신입사원용 설명",
       "exactSpec": "구체적 시방서 및 설계기준 조항 (코드번호·절·항 포함)",
       "detailedExplanation": "신입사원도 이해할 수 있는 상세 해설 (발생 메커니즘, 용어 설명, 현장 영향 등 충분히 길고 자세하게 작성)",
       "caseStudy": "국내외 유사 사례 분석 (없으면 반드시 '적합한 국내외 유사 사례를 찾을 수 없습니다.' 기재)",
@@ -1108,7 +1116,6 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
       const rawText = data.candidates[0].content.parts[0].text;
       currentReport = JSON.parse(rawText);
 
-      // AI가 지정한 각 이슈의 pageNumber와 box_2d로 해당 페이지에서 정확히 크롭
       currentIssueCrops = {};
       currentReport.issues.forEach((iss, idx) => {
         if (iss.box_2d) {
