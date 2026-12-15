@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0C3452" />
-  <title>공항 설계감독 AI 검토 시스템 v3.2</title>
+  <title>공항 설계감독 AI 검토 시스템 v3.3</title>
   <meta name="apple-mobile-web-app-title" content="공항설계AI" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
@@ -92,9 +92,14 @@
 
     .canvas-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; align-items: center; }
     .pdf-bar {
-      background: #EEF2F6; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: #EEF2F6; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
     }
+    .pdf-range-wrap {
+      display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.8rem; color: var(--navy); font-weight: 600;
+    }
+    .pdf-range-wrap input { width: 110px; padding: 5px 8px; font-size: 0.8rem; }
+
     .canvas-wrap {
       width: 100%; overflow: auto; background: #1E293B; border-radius: 6px;
       display: flex; justify-content: center; align-items: center; min-height: 220px; position: relative;
@@ -167,7 +172,7 @@
       padding: 10px; text-align: center; margin-bottom: 12px;
     }
     .issue-crop-box img {
-      max-width: 100%; max-height: 260px; object-fit: contain; border: 1px solid #CBD5E1; border-radius: 4px;
+      max-width: 100%; max-height: 300px; object-fit: contain; border: 1px solid #CBD5E1; border-radius: 4px;
     }
     .issue-crop-caption { font-size: 0.78rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
 
@@ -218,7 +223,7 @@
 <body>
 
 <header>
-  <h1>공항 설계감독 AI 검토 시스템 v3.2</h1>
+  <h1>공항 설계감독 AI 검토 시스템 v3.3</h1>
   <div class="header-actions">
     <span class="badge-sec" id="header-model-badge">gemini-4-hydrogen</span>
     <button class="btn-header" onclick="openModal()">API/모델 설정</button>
@@ -230,7 +235,7 @@
   <section class="card">
     <div class="card-title">
       <span>1. 도면 촬영·업로드 및 로컬 보안 마스킹</span>
-      <span style="font-size:0.75rem; color:var(--muted); font-weight:400;">이미지·PDF 로컬 처리 · 자동 부위 캡처 지원</span>
+      <span style="font-size:0.75rem; color:var(--muted); font-weight:400;">PDF 전 페이지 자동 탐색 · 페이지별 마스킹 유지</span>
     </div>
 
     <div class="upload-row">
@@ -248,19 +253,23 @@
       </label>
     </div>
 
+    <!-- PDF 다중 페이지 이동 + 분석 페이지 범위 설정 -->
     <div id="pdf-controls" class="pdf-bar hidden">
       <button class="btn btn-sm" onclick="changePdfPage(-1)">이전 페이지</button>
       <span id="pdf-page-info" style="font-size:0.84rem; font-weight:700; color:var(--navy);">1 / 1</span>
       <button class="btn btn-sm" onclick="changePdfPage(1)">다음 페이지</button>
-      <span style="font-size:0.76rem; color:var(--muted); margin-left:auto;">도면 페이지를 띄워 마스킹하세요 (전체 텍스트 자동 추출)</span>
+      <div class="pdf-range-wrap">
+        <label for="pdf-page-range">도면 탐색 범위:</label>
+        <input type="text" id="pdf-page-range" placeholder="예: 1-10 (최대 15p)" />
+      </div>
     </div>
 
     <div class="canvas-toolbar">
       <button id="tool-box" class="btn btn-sm active-tool" onclick="setTool('box')">사각형 마스킹</button>
       <button id="tool-brush" class="btn btn-sm" onclick="setTool('brush')">브러시 마스킹</button>
       <button class="btn btn-sm" onclick="undoMask()">실행 취소</button>
-      <button class="btn btn-sm" onclick="resetMask()">초기화</button>
-      <span style="font-size:0.76rem; color:var(--muted); margin-left:auto;">표제란·사업명·좌표를 검게 가려주세요</span>
+      <button class="btn btn-sm" onclick="resetMask()">현재 페이지 초기화</button>
+      <span style="font-size:0.76rem; color:var(--muted); margin-left:auto;">각 페이지의 민감 정보(표제란·사업명)를 마스킹하세요</span>
     </div>
 
     <div class="canvas-wrap">
@@ -331,13 +340,11 @@
       <button class="btn" id="btn-voice" onclick="startVoiceInput()" style="height:70px; min-width:86px;">음성 입력</button>
     </div>
 
-    <!-- 실행 및 요청 취소(Abort) 버튼 -->
     <div class="action-row">
-      <button id="btn-run" class="btn btn-primary" style="flex:1; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">마스킹 사본으로 심층 AI 설계검토 실행</button>
+      <button id="btn-run" class="btn btn-primary" style="flex:1; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">전 페이지 도면 탐색 및 심층 AI 설계검토 실행</button>
       <button id="btn-abort" class="btn btn-danger hidden" style="padding:13px 18px; font-size:0.9rem;" onclick="abortAnalysis()">요청 취소</button>
     </div>
 
-    <!-- 진행 상태 및 경과 시간 타이머 바 -->
     <div id="status-bar" class="status-bar hidden">
       <span id="status-msg">준비 중...</span>
       <span id="timer-pill" class="timer-pill hidden">경과 0초</span>
@@ -347,7 +354,7 @@
   <!-- 4. AI 심층 분석 리포트 -->
   <section id="report-section" class="card hidden">
     <div class="card-title">
-      <span>4. AI 설계감독 심층 검토 리포트 (상세 해설 · 부위 캡처 포함)</span>
+      <span>4. AI 설계감독 심층 검토 리포트 (전 페이지 자동 도면 캡처 포함)</span>
       <span id="report-meta" style="font-size:0.76rem; color:var(--muted); font-weight:400;"></span>
     </div>
 
@@ -360,7 +367,7 @@
       <button class="btn btn-primary btn-sm" onclick="printRFI()">A4 PDF / 인쇄</button>
       <button class="btn btn-sm" onclick="copyRFIText()">RFI 텍스트 복사</button>
       <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-left:auto; cursor:pointer;">
-        <input type="checkbox" id="chk-include-img" checked /> 문서에 도면 및 부위 캡처 포함
+        <input type="checkbox" id="chk-include-img" checked /> 문서에 캡처된 도면 포함
       </label>
     </div>
   </section>
@@ -464,7 +471,7 @@
   };
 
   // ==========================================
-  // 2. Canvas 보안 마스킹 + PDF 렌더링 & 텍스트 추출
+  // 2. Canvas 보안 마스킹 + PDF 다중 페이지 관리
   // ==========================================
   const canvas = document.getElementById("mask-canvas");
   const ctx = canvas.getContext("2d");
@@ -473,18 +480,53 @@
   let baseImageData = null;
   let pdfDoc = null;
   let currentPdfPage = 1;
+  let pageMaskedCanvases = {};   // pageNum -> 사용자가 마스킹한 오프스크린 Canvas
+  let analyzedPageCanvases = {}; // pageNum -> 분석에 실제 사용된 오프스크린 Canvas (크롭용)
   let currentTool = "box";
   let isDrawing = false;
   let startX = 0, startY = 0;
   let historyStack = [];
-  let currentMaskedDataUrl = null;
   let currentReport = null;
   let currentIssueCrops = {};
+
+  function cloneCanvas(srcCanvas) {
+    const copy = document.createElement("canvas");
+    copy.width = srcCanvas.width;
+    copy.height = srcCanvas.height;
+    copy.getContext("2d").drawImage(srcCanvas, 0, 0);
+    return copy;
+  }
+
+  function saveCurrentPageMask() {
+    if (pdfDoc && hasLoadedDoc) {
+      pageMaskedCanvases[currentPdfPage] = cloneCanvas(canvas);
+    }
+  }
+
+  async function renderPdfPageToOffscreen(pageNum, maxDim = 1500) {
+    const page = await pdfDoc.getPage(pageNum);
+    const unscaled = page.getViewport({ scale: 1.0 });
+    const scale = Math.min(2.0, maxDim / Math.max(unscaled.width, unscaled.height));
+    const viewport = page.getViewport({ scale });
+
+    const off = document.createElement("canvas");
+    off.width = Math.round(viewport.width);
+    off.height = Math.round(viewport.height);
+    const octx = off.getContext("2d");
+    octx.fillStyle = "#FFFFFF";
+    octx.fillRect(0, 0, off.width, off.height);
+
+    await page.render({ canvasContext: octx, viewport }).promise;
+    return off;
+  }
 
   async function loadFile(event) {
     const file = event.target.files[0];
     if (!file) return;
     const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+    pageMaskedCanvases = {};
+    analyzedPageCanvases = {};
 
     if (isPdf) {
       if (typeof pdfjsLib === "undefined") {
@@ -499,8 +541,13 @@
         const arrayBuffer = await file.arrayBuffer();
         pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         currentPdfPage = 1;
-        await renderPdfPage(currentPdfPage);
-        document.getElementById("pdf-controls").classList.toggle("hidden", pdfDoc.numPages <= 1);
+        await displayPdfPage(currentPdfPage);
+
+        const pdfCtrl = document.getElementById("pdf-controls");
+        pdfCtrl.classList.remove("hidden");
+        const maxAuto = Math.min(pdfDoc.numPages, 15);
+        document.getElementById("pdf-page-range").value = pdfDoc.numPages > 1 ? `1-${maxAuto}` : "1";
+
         await extractAllPdfText(pdfDoc);
       } catch (err) {
         alert("PDF 읽기 오류: " + err.message);
@@ -531,19 +578,16 @@
     event.target.value = "";
   }
 
-  async function renderPdfPage(pageNum) {
-    const page = await pdfDoc.getPage(pageNum);
-    const unscaled = page.getViewport({ scale: 1.0 });
-    const maxDim = 1800;
-    const scale = Math.min(2.2, maxDim / Math.max(unscaled.width, unscaled.height));
-    const viewport = page.getViewport({ scale });
-
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    await page.render({ canvasContext: ctx, viewport }).promise;
+  async function displayPdfPage(pageNum, forceFresh = false) {
+    let srcCanvas;
+    if (!forceFresh && pageMaskedCanvases[pageNum]) {
+      srcCanvas = pageMaskedCanvases[pageNum];
+    } else {
+      srcCanvas = await renderPdfPageToOffscreen(pageNum, 1600);
+    }
+    canvas.width = srcCanvas.width;
+    canvas.height = srcCanvas.height;
+    ctx.drawImage(srcCanvas, 0, 0);
     document.getElementById("pdf-page-info").textContent = `${pageNum} / ${pdfDoc.numPages}`;
     finalizeCanvasLoad();
   }
@@ -552,8 +596,9 @@
     if (!pdfDoc) return;
     const next = currentPdfPage + delta;
     if (next < 1 || next > pdfDoc.numPages) return;
+    saveCurrentPageMask(); // 이동 전 현재 페이지 마스킹 저장
     currentPdfPage = next;
-    await renderPdfPage(currentPdfPage);
+    await displayPdfPage(currentPdfPage);
   }
 
   async function extractAllPdfText(targetPdfDoc) {
@@ -575,7 +620,7 @@
       document.getElementById("chk-include-doc-text").checked = true;
       statusEl.textContent = `추출 완료 (${maxPages}p 텍스트 인식됨)`;
     } else {
-      statusEl.textContent = "스캔(이미지) PDF - 도면 이미지로 직접 분석";
+      statusEl.textContent = "스캔(이미지) PDF - 전 페이지 이미지로 직접 분석";
     }
     updateDocCharInfo();
   }
@@ -717,29 +762,66 @@
       ctx.putImageData(historyStack[historyStack.length - 1], 0, 0);
     }
   }
-  function resetMask() {
-    if (!baseImageData) return;
-    ctx.putImageData(baseImageData, 0, 0);
-    historyStack = [baseImageData];
+  async function resetMask() {
+    if (!hasLoadedDoc) return;
+    if (pdfDoc) {
+      delete pageMaskedCanvases[currentPdfPage];
+      await displayPdfPage(currentPdfPage, true);
+    } else if (baseImageData) {
+      ctx.putImageData(baseImageData, 0, 0);
+      historyStack = [baseImageData];
+    }
+  }
+
+  // 페이지 범위 문자열 파싱 (예: "1-5, 7, 9-10" -> [1,2,3,4,5,7,9,10], 최대 15p)
+  function parsePageRange(rangeStr, totalPages) {
+    const pages = new Set();
+    const cleaned = String(rangeStr || "").trim();
+    if (!cleaned) {
+      const maxP = Math.min(totalPages, 15);
+      for (let i = 1; i <= maxP; i++) pages.add(i);
+      return Array.from(pages);
+    }
+    cleaned.split(",").forEach((part) => {
+      const p = part.trim();
+      if (p.includes("-")) {
+        const [a, b] = p.split("-").map((n) => parseInt(n.trim(), 10));
+        if (!isNaN(a) && !isNaN(b)) {
+          const start = Math.max(1, Math.min(a, b));
+          const end = Math.min(totalPages, Math.max(a, b));
+          for (let i = start; i <= end; i++) pages.add(i);
+        }
+      } else {
+        const n = parseInt(p, 10);
+        if (!isNaN(n) && n >= 1 && n <= totalPages) pages.add(n);
+      }
+    });
+    const sorted = Array.from(pages).sort((a, b) => a - b);
+    if (sorted.length === 0) return [1];
+    return sorted.slice(0, 15); // API 페이로드 안전 한도 15페이지
   }
 
   // ==========================================
-  // 3. 도면 자동 캡처 (Visual Grounding 크롭)
+  // 3. 다중 페이지 도면 자동 캡처 (Visual Grounding 크롭)
   // ==========================================
-  function cropDrawingRegion(box2d) {
-    if (!hasLoadedDoc || !Array.isArray(box2d) || box2d.length !== 4) return null;
+  function cropDrawingRegion(pageNumber, box2d) {
+    if (!Array.isArray(box2d) || box2d.length !== 4) return null;
     const [ymin, xmin, ymax, xmax] = box2d.map(Number);
     if (isNaN(ymin) || isNaN(xmin) || isNaN(ymax) || isNaN(xmax)) return null;
     if (ymax <= ymin || xmax <= xmin) return null;
 
-    const W = canvas.width, H = canvas.height;
+    const targetPage = Number(pageNumber) || 1;
+    const srcCanvas = analyzedPageCanvases[targetPage] || Object.values(analyzedPageCanvases)[0] || canvas;
+    if (!srcCanvas) return null;
+
+    const W = srcCanvas.width, H = srcCanvas.height;
     const rawX = (xmin / 1000) * W;
     const rawY = (ymin / 1000) * H;
     const rawW = ((xmax - xmin) / 1000) * W;
     const rawH = ((ymax - ymin) / 1000) * H;
 
-    const padX = Math.max(30, W * 0.06);
-    const padY = Math.max(30, H * 0.06);
+    const padX = Math.max(24, W * 0.04);
+    const padY = Math.max(24, H * 0.04);
     const sx = Math.max(0, Math.round(rawX - padX));
     const sy = Math.max(0, Math.round(rawY - padY));
     const ex = Math.min(W, Math.round(rawX + rawW + padX));
@@ -751,10 +833,10 @@
     off.width = sw;
     off.height = sh;
     const octx = off.getContext("2d");
-    octx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+    octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
     octx.strokeStyle = "#DC2626";
-    octx.lineWidth = Math.max(3, Math.round(sw * 0.006));
+    octx.lineWidth = Math.max(3, Math.round(sw * 0.005));
     octx.setLineDash([10, 6]);
     octx.strokeRect(rawX - sx, rawY - sy, rawW, rawH);
 
@@ -797,9 +879,7 @@
 
   function formatElapsed(sec) {
     if (sec < 60) return `경과 ${sec}초`;
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `경과 ${m}분 ${s}초`;
+    return `경과 ${Math.floor(sec / 60)}분 ${sec % 60}초`;
   }
 
   function startTimer() {
@@ -809,8 +889,7 @@
     pill.classList.remove("hidden");
     clearInterval(timerInterval);
     timerInterval = setInterval(() => {
-      const sec = Math.floor((Date.now() - analysisStartTime) / 1000);
-      pill.textContent = formatElapsed(sec);
+      pill.textContent = formatElapsed(Math.floor((Date.now() - analysisStartTime) / 1000));
     }, 1000);
   }
 
@@ -821,12 +900,9 @@
   }
 
   function abortAnalysis() {
-    if (currentAbortController) {
-      currentAbortController.abort();
-    }
+    if (currentAbortController) currentAbortController.abort();
   }
 
-  // AbortSignal을 지원하는 대기 함수 (3초 재시도 중에도 즉시 취소 가능)
   function abortableSleep(ms, signal) {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
@@ -856,7 +932,7 @@
       const model = fallbackChain[i];
       for (let attempt = 1; attempt <= 2; attempt++) {
         statusEl.textContent = attempt === 1
-          ? `${model} 모델로 심층 분석 및 도면 좌표 추출 중...`
+          ? `${model} 모델로 전 페이지 도면 탐색 및 심층 분석 중...`
           : `${model} 서버 혼잡으로 2차 자동 재시도 중...`;
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
@@ -867,9 +943,7 @@
         });
         const data = await res.json();
 
-        if (res.ok) {
-          return { data, usedModel: model };
-        }
+        if (res.ok) return { data, usedModel: model };
 
         const errMsg = data.error?.message || `HTTP ${res.status} 오류`;
         lastError = new Error(`[${model}] ${errMsg}`);
@@ -905,7 +979,7 @@
       applyTextMasking(true);
     }
 
-    if (!confirm("도면 및 텍스트의 민감 정보 마스킹이 완료되었습니까?\n확인을 누르면 심층 AI 설계검토를 시작합니다.")) return;
+    if (!confirm("민감 정보 마스킹이 완료되었습니까?\n확인을 누르면 지정된 범위의 전 페이지 도면을 탐색해 심층 분석을 시작합니다.")) return;
 
     const btnRun = document.getElementById("btn-run");
     const btnAbort = document.getElementById("btn-abort");
@@ -918,24 +992,54 @@
     currentAbortController = new AbortController();
     startTimer();
 
-    currentMaskedDataUrl = canvas.toDataURL("image/jpeg", 0.88);
-    const base64Data = currentMaskedDataUrl.split(",")[1];
-    const drawingCode = document.getElementById("drawing-code").value.trim() || "UNSPECIFIED";
-    const standardNote = document.getElementById("standard-note").value.trim();
-    const voiceNote = document.getElementById("voice-note").value.trim();
-    const today = new Date().toISOString().slice(0, 10);
+    try {
+      // 1) 다중 페이지 이미지 준비
+      analyzedPageCanvases = {};
+      const imageParts = [];
 
-    const docTextContent = includeDocText ? docTextArea.value.trim().slice(0, 30000) : "";
-    const crossCheckSection = docTextContent ? `
+      if (pdfDoc) {
+        saveCurrentPageMask();
+        const targetPages = parsePageRange(document.getElementById("pdf-page-range").value, pdfDoc.numPages);
+        const maxDim = targetPages.length > 5 ? 1280 : 1550;
+        const jpegQuality = targetPages.length > 5 ? 0.78 : 0.85;
+
+        for (let idx = 0; idx < targetPages.length; idx++) {
+          if (currentAbortController.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          const p = targetPages[idx];
+          statusEl.textContent = `PDF 도면 이미지 준비 중 (${idx + 1}/${targetPages.length}페이지 · Page ${p})...`;
+
+          let pCanvas = pageMaskedCanvases[p];
+          if (!pCanvas) {
+            pCanvas = await renderPdfPageToOffscreen(p, maxDim);
+          }
+          analyzedPageCanvases[p] = pCanvas;
+          const b64 = pCanvas.toDataURL("image/jpeg", jpegQuality).split(",")[1];
+          imageParts.push({ text: `[Page ${p} 이미지]` });
+          imageParts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
+        }
+      } else {
+        analyzedPageCanvases[1] = cloneCanvas(canvas);
+        const b64 = canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+        imageParts.push({ text: `[Page 1 이미지]` });
+        imageParts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
+      }
+
+      const drawingCode = document.getElementById("drawing-code").value.trim() || "UNSPECIFIED";
+      const standardNote = document.getElementById("standard-note").value.trim();
+      const voiceNote = document.getElementById("voice-note").value.trim();
+      const today = new Date().toISOString().slice(0, 10);
+
+      const docTextContent = includeDocText ? docTextArea.value.trim().slice(0, 30000) : "";
+      const crossCheckSection = docTextContent ? `
 [첨부 문서 추출 텍스트]
-문서 본문과 도면을 교차 대조하여 치수·재료·기준 불일치나 누락을 최우선으로 찾아내십시오.
+문서 본문과 제공된 모든 페이지 도면 이미지를 교차 대조하여 치수·재료·기준 불일치나 누락을 최우선으로 찾아내십시오.
 ---
 ${docTextContent}
 ---` : "";
 
-    const promptText = `
+      const promptText = `
 당신은 25년 경력의 공항 토목 설계감독 총괄 기술사이자 건설 VE(가치공학) 전문가입니다.
-제공된 마스킹 도면 이미지${docTextContent ? "와 첨부 문서 텍스트" : ""}를 심층 분석하여, 1페이지 분량에 구애받지 말고 신입사원도 완벽히 이해할 수 있을 만큼 매우 상세하고 교육적인 기술 검토 리포트를 작성하십시오.
+제공된 모든 페이지 이미지([Page N 이미지])와${docTextContent ? " 첨부 문서 텍스트를" : ""} 종합 분석하여, 1페이지 분량에 구애받지 말고 신입사원도 완벽히 이해할 수 있을 만큼 매우 상세하고 교육적인 기술 검토 리포트를 작성하십시오.
 
 [필수 작성 원칙]
 1. 양측 관점 비교 요약:
@@ -944,7 +1048,10 @@ ${docTextContent}
 2. 구체적 시방서·기준 명기: 반드시 구체적인 코드번호와 절/항(예: FAA AC 150/5320-6G Para 3.14, KCS 44 50 10 3.2 등)을 명기하십시오. 불확실한 조항 번호는 임의 생성하지 마십시오.
 3. 국내외 유사 사례 분석 (환각 금지): 각 이슈마다 실제 공항·토목 현장의 국내외 유사 사례를 분석하되, 검증된 적절한 사례가 없다면 반드시 "적합한 국내외 유사 사례를 찾을 수 없습니다."라고 명시하십시오.
 4. 신입사원 눈높이 상세 해설: 각 이슈의 detailedExplanation에는 ① 기술적 원리, ② 전문 용어 쉽게 풀기, ③ 현장 시공 및 공용 중 파급효과를 풍부하고 친절하게 서술하십시오.
-5. 도면 부위 좌표(box_2d): 각 이슈가 도면 이미지의 어느 부위와 관련 있는지 정규화 좌표 [ymin, xmin, ymax, xmax] (0~1000 정수)로 정확히 반환하십시오. 특정 위치가 없으면 null을 반환하십시오.
+5. **핵심 - 정확한 도면 페이지(pageNumber) 및 좌표(box_2d) 지정**:
+   - 표지 제목이나 단순 텍스트 문단만 있는 페이지를 절대 캡처하지 마십시오.
+   - 반드시 각 이슈를 시각적으로 가장 잘 설명하는 **실제 평면도·횡단면도·상세도·배치도·비교표가 들어있는 페이지 번호(pageNumber)**를 찾아, 그 도면 영역의 정규화 좌표 [ymin, xmin, ymax, xmax] (0~1000 정수)를 정확히 반환하십시오.
+   - 관련 도면이나 그림이 전혀 없는 순수 텍스트 이슈라면 box_2d를 null로 반환하십시오.
 6. 보안 마스킹 영역(검은색 가림)은 절대 추측하지 말고 "[마스킹 영역]"으로 표기하십시오.
 
 ${DISCIPLINE_PROMPTS[selectedDiscipline]}
@@ -978,8 +1085,9 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
       "category": "문서-도면 불일치 또는 시방서·기준 또는 시공성/원가 리스크",
       "severity": "위험 또는 주의 또는 확인",
       "title": "핵심 검토 항목 제목",
-      "box_2d": [100, 200, 400, 600],
-      "figureCaption": "캡처된 도면 부위가 무엇을 보여주는지 신입사원용 설명",
+      "pageNumber": 2,
+      "box_2d": [150, 50, 650, 950],
+      "figureCaption": "캡처된 도면 부위가 무엇을 보여주는지 신입사원용 설명 (예: 비교 1안·2안 평면도 및 횡단면도)",
       "exactSpec": "구체적 시방서 및 설계기준 조항 (코드번호·절·항 포함)",
       "detailedExplanation": "신입사원도 이해할 수 있는 상세 해설 (발생 메커니즘, 용어 설명, 현장 영향 등 충분히 길고 자세하게 작성)",
       "caseStudy": "국내외 유사 사례 분석 (없으면 반드시 '적합한 국내외 유사 사례를 찾을 수 없습니다.' 기재)",
@@ -989,32 +1097,29 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
   "rfiSummaryText": "공문/메일용 전체 요약 보완요청 문구 (3~4줄)"
 }`;
 
-    const payload = {
-      contents: [{
-        parts: [
-          { text: promptText },
-          { inline_data: { mime_type: "image/jpeg", data: base64Data } }
-        ]
-      }],
-      generationConfig: { responseMimeType: "application/json" }
-    };
+      const payload = {
+        contents: [{ parts: [{ text: promptText }, ...imageParts] }],
+        generationConfig: { responseMimeType: "application/json" }
+      };
 
-    try {
       const { data, usedModel } = await callGeminiWithFallback(
         apiKey, modelName, payload, statusEl, currentAbortController.signal
       );
       const rawText = data.candidates[0].content.parts[0].text;
       currentReport = JSON.parse(rawText);
 
+      // AI가 지정한 각 이슈의 pageNumber와 box_2d로 해당 페이지에서 정확히 크롭
       currentIssueCrops = {};
       currentReport.issues.forEach((iss, idx) => {
-        if (iss.box_2d) currentIssueCrops[idx] = cropDrawingRegion(iss.box_2d);
+        if (iss.box_2d) {
+          currentIssueCrops[idx] = cropDrawingRegion(iss.pageNumber, iss.box_2d);
+        }
       });
 
       const elapsed = stopTimer();
       renderReport(currentReport);
       saveToHistory(currentReport);
-      statusEl.textContent = `분석 완료 (사용 모델: ${usedModel}, 소요 시간: ${elapsed}초). 아래 리포트를 확인·편집한 뒤 MS Word(.doc)로 저장하세요.`;
+      statusEl.textContent = `분석 완료 (사용 모델: ${usedModel}, 탐색 페이지: ${Object.keys(analyzedPageCanvases).length}p, 소요: ${elapsed}초).`;
     } catch (err) {
       const elapsed = stopTimer();
       if (err.name === "AbortError") {
@@ -1058,6 +1163,7 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
     container.innerHTML = "";
     report.issues.forEach((issue, idx) => {
       const cropUrl = currentIssueCrops[idx];
+      const pageLabel = issue.pageNumber ? `Page ${issue.pageNumber}` : "도면";
       const card = document.createElement("div");
       card.className = "issue-card";
       card.innerHTML = `
@@ -1073,7 +1179,7 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
         ${cropUrl ? `
           <div class="issue-crop-box">
             <img src="${cropUrl}" alt="도면 부위 캡처" />
-            <div class="issue-crop-caption">[그림 ${idx + 1}] ${escapeHtml(issue.figureCaption || "검토 대상 도면 상세 부위 발췌")}</div>
+            <div class="issue-crop-caption">[그림 ${idx + 1} · ${escapeHtml(pageLabel)}] ${escapeHtml(issue.figureCaption || "검토 대상 도면 상세 부위 발췌")}</div>
           </div>
         ` : ""}
 
@@ -1137,6 +1243,7 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
 
     const issuesWordHtml = rep.issues.map((iss, i) => {
       const cropUrl = includeImg ? currentIssueCrops[iss._origIdx] : null;
+      const pageLabel = iss.pageNumber ? `Page ${iss.pageNumber}` : "도면";
       return `
         <div style="border:1px solid #999999; padding:12px; margin-bottom:16px; page-break-inside:avoid;">
           <h3 style="color:#0C3452; margin:0 0 8px 0; font-size:12pt;">
@@ -1145,8 +1252,8 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
           </h3>
           ${cropUrl ? `
             <div style="text-align:center; margin:10px 0; padding:8px; background:#F8FAFC; border:1px solid #CBD5E1;">
-              <img src="${cropUrl}" width="480" style="max-width:100%; height:auto;" />
-              <p style="font-size:9pt; color:#475569; margin:4px 0 0 0;"><b>[그림 ${i + 1}]</b> ${escapeHtml(iss.figureCaption || "검토 대상 도면 부위")}</p>
+              <img src="${cropUrl}" width="500" style="max-width:100%; height:auto;" />
+              <p style="font-size:9pt; color:#475569; margin:4px 0 0 0;"><b>[그림 ${i + 1} · ${escapeHtml(pageLabel)}]</b> ${escapeHtml(iss.figureCaption || "검토 대상 도면 부위")}</p>
             </div>
           ` : ""}
           <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-top:6px;">
@@ -1198,13 +1305,6 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
 
   <h2>1. 도면 및 문서 핵심 제원 요약</h2>
   <p style="background:#F4F6F9; padding:10px; border:1px solid #CBD5E1;">${escapeHtml(rep.specSummary).replace(/\n/g, "<br>")}</p>
-
-  ${includeImg && currentMaskedDataUrl ? `
-    <div style="text-align:center; margin:12px 0;">
-      <img src="${currentMaskedDataUrl}" width="540" style="max-width:100%; height:auto; border:1px solid #999;" />
-      <p style="font-size:8.5pt; color:#555;">[전체 도면] 보안 마스킹 처리 완료본</p>
-    </div>
-  ` : ""}
 
   <h2>2. 이해관계자별 핵심 요약 (감독관 vs 시공사·설계사)</h2>
   <table class="meta">
@@ -1291,7 +1391,7 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
     let txt = `[공항 설계검토 RFI] ${rep.meta.discipline} / ${rep.meta.drawingCode} (${rep.meta.reviewDate})\n\n`;
     txt += `■ 요약: ${rep.rfiSummaryText}\n\n`;
     rep.issues.forEach((iss, i) => {
-      txt += `${i+1}. [${iss.severity}] ${iss.title}\n- 기준: ${iss.exactSpec}\n- 사례: ${iss.caseStudy}\n- 요청: ${iss.actionRequired}\n\n`;
+      txt += `${i+1}. [${iss.severity}] ${iss.title} (Page ${iss.pageNumber || 1})\n- 기준: ${iss.exactSpec}\n- 사례: ${iss.caseStudy}\n- 요청: ${iss.actionRequired}\n\n`;
     });
     navigator.clipboard.writeText(txt).then(() => alert("RFI 텍스트가 클립보드에 복사되었습니다."));
   }
@@ -1325,7 +1425,6 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
   function loadHistoryItem(idx) {
     const list = JSON.parse(localStorage.getItem("airport_ai_history_v3") || "[]");
     currentReport = list[idx];
-    currentMaskedDataUrl = null;
     currentIssueCrops = {};
     renderReport(currentReport);
   }
