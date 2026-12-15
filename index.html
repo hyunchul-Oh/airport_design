@@ -6,13 +6,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0C3452" />
-  <title>공항 설계감독 AI 검토 시스템 v3</title>
+  <title>공항 설계감독 AI 검토 시스템 v3.2</title>
   <meta name="apple-mobile-web-app-title" content="공항설계AI" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <!-- 로컬 PDF 렌더링 및 텍스트 추출용 PDF.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
@@ -33,7 +32,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", sans-serif; }
     body { background: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 60px; }
 
-    /* Header */
     header {
       background: var(--navy); color: #fff; padding: 14px 20px;
       display: flex; justify-content: space-between; align-items: center;
@@ -50,7 +48,6 @@
       border-radius: 4px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
     }
 
-    /* Container */
     main { max-width: 980px; margin: 18px auto; padding: 0 14px; display: flex; flex-direction: column; gap: 16px; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
@@ -62,15 +59,16 @@
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
     }
 
-    /* Buttons & Inputs */
     .btn {
       padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border);
       background: #fff; color: var(--text); font-size: 0.85rem; font-weight: 600;
       cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-    .btn-primary:hover { background: var(--navy-light); }
+    .btn-primary:hover:not(:disabled) { background: var(--navy-light); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
     .btn-word { background: var(--word-blue); color: #fff; border-color: var(--word-blue); }
     .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
     .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
@@ -82,7 +80,6 @@
     }
     textarea { resize: vertical; min-height: 70px; }
 
-    /* Step 1: Upload & Canvas */
     .upload-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     @media (max-width: 520px) { .upload-row { grid-template-columns: 1fr; } }
     .file-label {
@@ -93,9 +90,7 @@
     .file-label.pdf-btn { border-color: var(--success); color: var(--success); background: #F0FDFA; }
     .file-label input { display: none; }
 
-    .canvas-toolbar {
-      display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; align-items: center;
-    }
+    .canvas-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; align-items: center; }
     .pdf-bar {
       background: #EEF2F6; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border);
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
@@ -107,7 +102,6 @@
     canvas { max-width: 100%; height: auto; touch-action: none; cursor: crosshair; display: block; }
     .canvas-placeholder { color: #94A3B8; font-size: 0.85rem; padding: 40px 20px; text-align: center; }
 
-    /* Step 2: Document Cross-Check */
     .doc-box {
       background: #F8FAFC; border: 1px solid var(--border); border-radius: 6px; padding: 12px;
       display: flex; flex-direction: column; gap: 10px;
@@ -117,7 +111,6 @@
     .filter-row input { flex: 1; }
     .doc-meta-info { font-size: 0.76rem; color: var(--muted); }
 
-    /* Step 3: Discipline Chips */
     .chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .chip {
       padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border);
@@ -131,16 +124,24 @@
     .voice-wrap { display: flex; gap: 8px; align-items: flex-start; }
     .voice-wrap textarea { flex: 1; }
 
-    /* Step 4: Report */
+    .action-row { display: flex; gap: 8px; margin-top: 14px; }
+    .status-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      margin-top: 10px; padding: 10px 12px; background: #F0F4F8; border-radius: 6px;
+      border-left: 4px solid var(--navy); font-size: 0.85rem; color: var(--navy); font-weight: 600;
+    }
+    .timer-pill {
+      background: var(--navy); color: #fff; font-size: 0.78rem; padding: 3px 9px;
+      border-radius: 12px; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+
     .summary-box {
       background: #F0F4F8; border-left: 4px solid var(--navy); padding: 14px;
       border-radius: 4px; font-size: 0.88rem; margin-bottom: 14px;
     }
     .perspective-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
     @media (max-width: 720px) { .perspective-grid { grid-template-columns: 1fr; } }
-    .persp-card {
-      border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #FAFCFF;
-    }
+    .persp-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #FAFCFF; }
     .persp-card.contractor { background: #FFFBF5; border-color: #F3D9B1; }
     .persp-title {
       font-size: 0.9rem; font-weight: 700; color: var(--navy); margin-bottom: 8px;
@@ -182,14 +183,12 @@
       margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
     }
 
-    /* History */
     .history-item {
       display: flex; justify-content: space-between; align-items: center;
       padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.84rem;
     }
     .history-item:last-child { border-bottom: none; }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.5);
       display: none; justify-content: center; align-items: center; z-index: 200; padding: 16px;
@@ -198,10 +197,8 @@
     .modal { background: #fff; border-radius: 8px; padding: 20px; width: 100%; max-width: 460px; }
     .modal h3 { margin-bottom: 10px; color: var(--navy); font-size: 1rem; }
 
-    .status-msg { font-size: 0.85rem; color: var(--navy); font-weight: 600; margin-top: 10px; }
     .hidden { display: none !important; }
 
-    /* Print / A4 RFI Area */
     #rfi-print-area { display: none; }
     @media print {
       body { background: #fff; padding: 0; }
@@ -215,16 +212,15 @@
       .rfi-img-box { text-align: center; border: 1px solid #999; padding: 8px; margin: 8px 0; }
       .rfi-img-box img { max-width: 100%; max-height: 240px; object-fit: contain; }
       .rfi-issue { border: 1px solid #666; padding: 10px; margin-bottom: 12px; page-break-inside: avoid; }
-      .rfi-sign { margin-top: 24px; display: flex; justify-content: space-between; font-size: 10pt; }
     }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>공항 설계감독 AI 검토 시스템 v3</h1>
+  <h1>공항 설계감독 AI 검토 시스템 v3.2</h1>
   <div class="header-actions">
-    <span class="badge-sec" id="header-model-badge">Pro 분석 모드</span>
+    <span class="badge-sec" id="header-model-badge">gemini-4-hydrogen</span>
     <button class="btn-header" onclick="openModal()">API/모델 설정</button>
   </div>
 </header>
@@ -335,10 +331,17 @@
       <button class="btn" id="btn-voice" onclick="startVoiceInput()" style="height:70px; min-width:86px;">음성 입력</button>
     </div>
 
-    <div style="margin-top:14px;">
-      <button class="btn btn-primary" style="width:100%; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">마스킹 사본으로 심층 AI 설계검토 실행</button>
+    <!-- 실행 및 요청 취소(Abort) 버튼 -->
+    <div class="action-row">
+      <button id="btn-run" class="btn btn-primary" style="flex:1; padding:13px; font-size:0.92rem;" onclick="runAnalysis()">마스킹 사본으로 심층 AI 설계검토 실행</button>
+      <button id="btn-abort" class="btn btn-danger hidden" style="padding:13px 18px; font-size:0.9rem;" onclick="abortAnalysis()">요청 취소</button>
     </div>
-    <div id="status-msg" class="status-msg hidden"></div>
+
+    <!-- 진행 상태 및 경과 시간 타이머 바 -->
+    <div id="status-bar" class="status-bar hidden">
+      <span id="status-msg">준비 중...</span>
+      <span id="timer-pill" class="timer-pill hidden">경과 0초</span>
+    </div>
   </section>
 
   <!-- 4. AI 심층 분석 리포트 -->
@@ -349,11 +352,7 @@
     </div>
 
     <div id="spec-summary" class="summary-box"></div>
-
-    <!-- 양측 관점 비교 요약 -->
     <div id="perspectives-container" class="perspective-grid"></div>
-
-    <!-- 이슈별 상세 해설 + 도면 자동 캡처 -->
     <div id="issues-container"></div>
 
     <div class="export-bar">
@@ -379,23 +378,24 @@
 <!-- API Key & Model Modal -->
 <div id="api-modal" class="modal-backdrop">
   <div class="modal">
-    <h3>Gemini API 및 상위 모델 설정</h3>
+    <h3>Gemini API 및 모델 설정</h3>
     <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
-      심층 분석과 도면 좌표 인식을 위해 상위 Pro 모델 사용을 권장합니다. (호출 오류 시 다른 버전으로 전환하세요.)
+      서버 혼잡(503) 시 3초 후 자동 재시도하며, 실패 시 예비 모델(gemini-3.8-flash → gemini-3.5-flash-lite)로 자동 전환됩니다.
     </p>
     <label style="font-size:0.76rem; font-weight:700; color:var(--muted);">Gemini API Key</label>
     <input type="password" id="api-key-input" placeholder="AIzaSy..." style="margin:4px 0 10px;" />
 
     <label style="font-size:0.76rem; font-weight:700; color:var(--muted);">추천 모델 프리셋 선택</label>
     <select id="model-preset-select" onchange="syncModelInput()" style="margin:4px 0 8px;">
-      <option value="gemini-3.5-pro">gemini-3.5-pro (최고 심층 분석 권장)</option>
-      <option value="gemini-3.5-flash">gemini-3.5-flash (빠른 고품질 분석)</option>
-      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (경량 고속)</option>
-      <option value="gemini-2.5-pro">gemini-2.5-pro (이전 Pro 모델)</option>
+      <option value="gemini-4-hydrogen">gemini-4-hydrogen (무료 키 최상위 추천)</option>
+      <option value="gemini-4-neon">gemini-4-neon (심층 분석 - 유료 결제 필요)</option>
+      <option value="gemini-4-carbon">gemini-4-carbon (최상위 추론 - 유료 결제 필요)</option>
+      <option value="gemini-3.8-flash">gemini-3.8-flash (안정적 고성능 Flash)</option>
+      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (초고속 경량)</option>
     </select>
 
     <label style="font-size:0.76rem; font-weight:700; color:var(--muted);">직접 입력 모델명</label>
-    <input type="text" id="model-name-input" placeholder="gemini-3.5-pro" style="margin:4px 0 14px;" />
+    <input type="text" id="model-name-input" placeholder="gemini-4-hydrogen" style="margin:4px 0 14px;" />
 
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn btn-sm" onclick="closeModal()">취소</button>
@@ -479,7 +479,7 @@
   let historyStack = [];
   let currentMaskedDataUrl = null;
   let currentReport = null;
-  let currentIssueCrops = {}; // idx -> cropped DataURL
+  let currentIssueCrops = {};
 
   async function loadFile(event) {
     const file = event.target.files[0];
@@ -738,7 +738,6 @@
     const rawW = ((xmax - xmin) / 1000) * W;
     const rawH = ((ymax - ymin) / 1000) * H;
 
-    // 주변 맥락이 보이도록 8% 여백 추가
     const padX = Math.max(30, W * 0.06);
     const padY = Math.max(30, H * 0.06);
     const sx = Math.max(0, Math.round(rawX - padX));
@@ -754,7 +753,6 @@
     const octx = off.getContext("2d");
     octx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
-    // 캡처된 이미지 안에 AI가 지적한 핵심 부위를 빨간 점선 박스로 강조
     octx.strokeStyle = "#DC2626";
     octx.lineWidth = Math.max(3, Math.round(sw * 0.006));
     octx.setLineDash([10, 6]);
@@ -791,11 +789,114 @@
   }
 
   // ==========================================
-  // 5. Gemini API 심층 분석 실행
+  // 5. 경과 시간 타이머 + 요청 취소(Abort) + Fallback 엔진
   // ==========================================
+  let currentAbortController = null;
+  let timerInterval = null;
+  let analysisStartTime = 0;
+
+  function formatElapsed(sec) {
+    if (sec < 60) return `경과 ${sec}초`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `경과 ${m}분 ${s}초`;
+  }
+
+  function startTimer() {
+    analysisStartTime = Date.now();
+    const pill = document.getElementById("timer-pill");
+    pill.textContent = "경과 0초";
+    pill.classList.remove("hidden");
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - analysisStartTime) / 1000);
+      pill.textContent = formatElapsed(sec);
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    return Math.floor((Date.now() - analysisStartTime) / 1000);
+  }
+
+  function abortAnalysis() {
+    if (currentAbortController) {
+      currentAbortController.abort();
+    }
+  }
+
+  // AbortSignal을 지원하는 대기 함수 (3초 재시도 중에도 즉시 취소 가능)
+  function abortableSleep(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      function onAbort() {
+        clearTimeout(timer);
+        reject(new DOMException("Aborted", "AbortError"));
+      }
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  function isRetryableError(status, message) {
+    const msg = String(message || "").toLowerCase();
+    return status === 503 || status === 429 ||
+      msg.includes("high demand") || msg.includes("overloaded") || msg.includes("unavailable");
+  }
+
+  async function callGeminiWithFallback(apiKey, primaryModel, payload, statusEl, signal) {
+    const fallbackChain = [...new Set([primaryModel, "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
+    let lastError = null;
+
+    for (let i = 0; i < fallbackChain.length; i++) {
+      const model = fallbackChain[i];
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        statusEl.textContent = attempt === 1
+          ? `${model} 모델로 심층 분석 및 도면 좌표 추출 중...`
+          : `${model} 서버 혼잡으로 2차 자동 재시도 중...`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          return { data, usedModel: model };
+        }
+
+        const errMsg = data.error?.message || `HTTP ${res.status} 오류`;
+        lastError = new Error(`[${model}] ${errMsg}`);
+
+        if (res.status === 404) break;
+
+        if (isRetryableError(res.status, errMsg)) {
+          if (attempt === 1) {
+            statusEl.textContent = `${model} 서버 혼잡(503) 감지 → 3초 후 자동 재시도합니다...`;
+            await abortableSleep(3000, signal);
+            continue;
+          } else if (i < fallbackChain.length - 1) {
+            statusEl.textContent = `${model} 재시도 실패 → 예비 모델(${fallbackChain[i + 1]})로 자동 전환합니다...`;
+            await abortableSleep(1000, signal);
+            break;
+          }
+        } else {
+          throw lastError;
+        }
+      }
+    }
+    throw lastError || new Error("모든 모델 호출에 실패했습니다.");
+  }
+
   async function runAnalysis() {
     const apiKey = localStorage.getItem("airport_ai_api_key");
-    const modelName = localStorage.getItem("airport_ai_model_name") || "gemini-3.5-pro";
+    const modelName = localStorage.getItem("airport_ai_model_name") || "gemini-4-hydrogen";
     if (!apiKey) { openModal(); return; }
     if (!hasLoadedDoc) { alert("먼저 도면 이미지나 PDF 문서를 불러와 주세요."); return; }
 
@@ -806,9 +907,16 @@
 
     if (!confirm("도면 및 텍스트의 민감 정보 마스킹이 완료되었습니까?\n확인을 누르면 심층 AI 설계검토를 시작합니다.")) return;
 
+    const btnRun = document.getElementById("btn-run");
+    const btnAbort = document.getElementById("btn-abort");
+    const statusBar = document.getElementById("status-bar");
     const statusEl = document.getElementById("status-msg");
-    statusEl.textContent = `${modelName} 모델로 심층 분석 및 도면 좌표 추출 중... (상세 리포트 생성으로 15~40초 소요될 수 있습니다)`;
-    statusEl.classList.remove("hidden");
+
+    btnRun.disabled = true;
+    btnAbort.classList.remove("hidden");
+    statusBar.classList.remove("hidden");
+    currentAbortController = new AbortController();
+    startTimer();
 
     currentMaskedDataUrl = canvas.toDataURL("image/jpeg", 0.88);
     const base64Data = currentMaskedDataUrl.split(",")[1];
@@ -833,10 +941,10 @@ ${docTextContent}
 1. 양측 관점 비교 요약:
    - 설계감독관 관점: 품질 확보, 항공 안전, 시방서·설계기준 준수, 장기 유지관리 리스크.
    - 시공사/설계사 관점: 공사비(원가) 증감 요인, VE(가치공학) 대안, 공기(공정) 지연 리스크, 현장 시공 난이도 및 장비 투입성.
-2. 구체적 시방서·기준 명기: 막연하게 "KCS 기준"이라고 쓰지 말고, 반드시 구체적인 코드번호와 절/항(예: FAA AC 150/5320-6G Para 3.14, KCS 44 50 10 3.2 등)을 명기하십시오. 단, 정확한 조항 번호가 불확실하면 임의로 지어내지 말고 확인 가능한 상위 기준명과 항목명만 정확히 적으십시오.
-3. 국내외 유사 사례 분석 (환각 금지): 각 이슈마다 실제 공항·토목 현장의 국내외 유사 사례(하자 발생 원인 또는 VE 해결 사례)를 분석하십시오. 만약 검증된 적절한 사례가 없다면 절대 지어내지 말고 반드시 "적합한 국내외 유사 사례를 찾을 수 없습니다."라고 명시하십시오.
-4. 신입사원 눈높이 상세 해설: 각 이슈의 detailedExplanation에는 ① 기술적 원리(왜 문제가 되는가), ② 전문 용어 쉽게 풀기, ③ 현장 시공 및 공용 중 예상되는 구체적 파급효과를 풍부하고 친절하게 서술하십시오.
-5. 도면 부위 좌표(box_2d): 각 이슈가 도면 이미지의 어느 부위와 관련 있는지 정규화 좌표 [ymin, xmin, ymax, xmax] (0~1000 정수)로 정확히 반환하십시오. 도면 전체에 해당하거나 특정 위치가 없으면 null을 반환하십시오.
+2. 구체적 시방서·기준 명기: 반드시 구체적인 코드번호와 절/항(예: FAA AC 150/5320-6G Para 3.14, KCS 44 50 10 3.2 등)을 명기하십시오. 불확실한 조항 번호는 임의 생성하지 마십시오.
+3. 국내외 유사 사례 분석 (환각 금지): 각 이슈마다 실제 공항·토목 현장의 국내외 유사 사례를 분석하되, 검증된 적절한 사례가 없다면 반드시 "적합한 국내외 유사 사례를 찾을 수 없습니다."라고 명시하십시오.
+4. 신입사원 눈높이 상세 해설: 각 이슈의 detailedExplanation에는 ① 기술적 원리, ② 전문 용어 쉽게 풀기, ③ 현장 시공 및 공용 중 파급효과를 풍부하고 친절하게 서술하십시오.
+5. 도면 부위 좌표(box_2d): 각 이슈가 도면 이미지의 어느 부위와 관련 있는지 정규화 좌표 [ymin, xmin, ymax, xmax] (0~1000 정수)로 정확히 반환하십시오. 특정 위치가 없으면 null을 반환하십시오.
 6. 보안 마스킹 영역(검은색 가림)은 절대 추측하지 말고 "[마스킹 영역]"으로 표기하십시오.
 
 ${DISCIPLINE_PROMPTS[selectedDiscipline]}
@@ -881,45 +989,48 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
   "rfiSummaryText": "공문/메일용 전체 요약 보완요청 문구 (3~4줄)"
 }`;
 
+    const payload = {
+      contents: [{
+        parts: [
+          { text: promptText },
+          { inline_data: { mime_type: "image/jpeg", data: base64Data } }
+        ]
+      }],
+      generationConfig: { responseMimeType: "application/json" }
+    };
+
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: promptText },
-              { inline_data: { mime_type: "image/jpeg", data: base64Data } }
-            ]
-          }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || "API 호출 오류 (API/모델 설정에서 모델명을 확인해 주세요)");
-
+      const { data, usedModel } = await callGeminiWithFallback(
+        apiKey, modelName, payload, statusEl, currentAbortController.signal
+      );
       const rawText = data.candidates[0].content.parts[0].text;
       currentReport = JSON.parse(rawText);
 
-      // 이슈별 도면 부위 자동 캡처 생성
       currentIssueCrops = {};
       currentReport.issues.forEach((iss, idx) => {
-        if (iss.box_2d) {
-          currentIssueCrops[idx] = cropDrawingRegion(iss.box_2d);
-        }
+        if (iss.box_2d) currentIssueCrops[idx] = cropDrawingRegion(iss.box_2d);
       });
 
+      const elapsed = stopTimer();
       renderReport(currentReport);
       saveToHistory(currentReport);
-      statusEl.textContent = "심층 분석 완료. 아래 리포트를 확인·편집한 뒤 MS Word(.doc)로 저장할 수 있습니다.";
+      statusEl.textContent = `분석 완료 (사용 모델: ${usedModel}, 소요 시간: ${elapsed}초). 아래 리포트를 확인·편집한 뒤 MS Word(.doc)로 저장하세요.`;
     } catch (err) {
-      statusEl.textContent = "오류 발생: " + err.message;
+      const elapsed = stopTimer();
+      if (err.name === "AbortError") {
+        statusEl.textContent = `요청이 사용자에 의해 취소되었습니다. (취소 시점: ${elapsed}초)`;
+      } else {
+        statusEl.textContent = "오류 발생: " + err.message;
+      }
+    } finally {
+      btnRun.disabled = false;
+      btnAbort.classList.add("hidden");
+      currentAbortController = null;
     }
   }
 
   // ==========================================
-  // 6. 리포트 렌더링 (양측 관점 + 자동 캡처 + 상세 해설)
+  // 6. 리포트 렌더링
   // ==========================================
   function renderReport(report) {
     document.getElementById("report-section").classList.remove("hidden");
@@ -928,7 +1039,6 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
     document.getElementById("spec-summary").innerHTML =
       `<strong>[판독된 도면·문서 핵심 제원]</strong><br>${escapeHtml(report.specSummary)}`;
 
-    // 양측 관점 비교 요약 렌더링
     const pSup = report.perspectives?.supervisor || { summary: "", keyPoints: [] };
     const pCon = report.perspectives?.contractor || { summary: "", keyPoints: [] };
     document.getElementById("perspectives-container").innerHTML = `
@@ -944,7 +1054,6 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
       </div>
     `;
 
-    // 이슈별 상세 카드 렌더링
     const container = document.getElementById("issues-container");
     container.innerHTML = "";
     report.issues.forEach((issue, idx) => {
@@ -1229,7 +1338,7 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
   }
 
   function updateHeaderBadge() {
-    const m = localStorage.getItem("airport_ai_model_name") || "gemini-3.5-pro";
+    const m = localStorage.getItem("airport_ai_model_name") || "gemini-4-hydrogen";
     document.getElementById("header-model-badge").textContent = m;
   }
 
@@ -1239,14 +1348,16 @@ ${voiceNote || "전반적인 시방서 적합성, 원가·시공성 리스크, �
 
   function openModal() {
     document.getElementById("api-key-input").value = localStorage.getItem("airport_ai_api_key") || "";
-    const savedModel = localStorage.getItem("airport_ai_model_name") || "gemini-3.5-pro";
+    const savedModel = localStorage.getItem("airport_ai_model_name") || "gemini-4-hydrogen";
     document.getElementById("model-name-input").value = savedModel;
+    const sel = document.getElementById("model-preset-select");
+    if (Array.from(sel.options).some((o) => o.value === savedModel)) sel.value = savedModel;
     document.getElementById("api-modal").classList.add("open");
   }
   function closeModal() { document.getElementById("api-modal").classList.remove("open"); }
   function saveApiKey() {
     const val = document.getElementById("api-key-input").value.trim();
-    const model = document.getElementById("model-name-input").value.trim() || "gemini-3.5-pro";
+    const model = document.getElementById("model-name-input").value.trim() || "gemini-4-hydrogen";
     if (val) localStorage.setItem("airport_ai_api_key", val);
     localStorage.setItem("airport_ai_model_name", model);
     updateHeaderBadge();
